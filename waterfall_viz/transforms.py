@@ -1,7 +1,9 @@
 import numpy as np
 
+from waterfall_viz import constants
 from waterfall_viz.generators.signal_generator import SignalGenerator
 
+import time
 
 FREQUENCY_CONVERSIONS: dict[str, float] = {
     "Hz": 1.0,
@@ -25,15 +27,20 @@ def waterfall_generator(
         waterfall_duration_sec * signal_generator.sample_rate_hz
     )
     history_depth_size = history_num_samples // signal_generator.buffer_size
-    waterfall_data = np.zeros((history_depth_size, fft_size))
+    waterfall_data_dbfs = np.zeros((history_depth_size, fft_size))
+    
+    t0 = time.time()
     for signal in signal_generator:
         sxx = np.fft.fftshift(np.fft.fft(signal, n=fft_size))
-        sxx = 10.0 * np.log10(np.abs(sxx) ** 2.0)
-        waterfall_data[:-1] = waterfall_data[1:]
-        waterfall_data[-1] = sxx
+        sxx_db = 10.0 * np.log10(np.abs(sxx) ** 2.0)
         
-        waterfall_data_dbfs = waterfall_data - waterfall_data.max()
-        waterfall_data_dbfs = np.clip(waterfall_data_dbfs, -100.0, 0.0)
+        waterfall_data_dbfs[:-1] = waterfall_data_dbfs[1:]
+        waterfall_data_dbfs[-1] = sxx_db - constants.SXX_CEILING_DB
         
         sse_data = waterfall_data_dbfs.tolist()
+                
+        delta = time.time() - t0
+        freq = 1.0 / delta
+        print(f"Est. FPS: {freq:.03f}")
+        t0 = time.time()
         yield f"data:{sse_data}\n\n"

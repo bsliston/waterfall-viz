@@ -26,19 +26,7 @@ class RTLSDRSignalGenerator(SignalGenerator):
         self._max_num_read_samples: int = 10240
         
     def __next__(self) -> np.ndarray:
-        signal = np.zeros(self._buffer_size, dtype=np.complex128)
-        idx: int = 0
-        while True:
-            samples = self._sdr.read_samples(self._max_num_read_samples)
-            stop_idx = min(idx + samples.size, signal.size)
-            num_samples = stop_idx - idx
-            signal[idx:stop_idx] = samples[:num_samples]
-            
-            idx += samples.size
-            if stop_idx >= signal.size:
-                break
-            
-        return signal
+        return self._sdr.read_samples(self._buffer_size)
     
     def update(
         self, 
